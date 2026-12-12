@@ -1,32 +1,53 @@
 #!/usr/bin/env python3
-"""One-line Yelp review spoken by a pack of instant noodles.
+"""Emit the instant noodles' one-line Yelp review as entry.txt.
 
-The entry is a single fixed line: a one-star review from inside the
-packet, boiled at 2:07 a.m. for the third time this week, landing on
-the turn that the packet is the only deadline its owner has beaten.
-It is written verbatim to the grader's output file, so every run
-produces byte-identical output.
+The review is a single line of at most 199 characters. It is written with
+plain open() and chmod 0o644 so the scorer, running as another user, can
+always read it.
 """
 
 import os
+import sys
 
-LINE = (
-    "One star: third packet this week, boiled at 2:07 a.m. in the "
-    "unwashed mug, assignment due at nine still blank. Congrats — "
-    "I'm the only deadline you've beaten all week. See you Thursday."
+ENTRY = (
+    "One star: third packet this week, boiled at 2:07 a.m. in the unwashed "
+    "mug, assignment due at nine still blank. Congrats \u2014 I'm the only "
+    "deadline you've beaten all week. See you Thursday."
 )
 
 
-def main() -> None:
-    assert 1 <= len(LINE) <= 199, len(LINE)
-    assert "\n" not in LINE
-    out_path = os.environ.get("OUTPUT_PATH", "/output/entry.txt")
-    parent = os.path.dirname(out_path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(LINE + "\n")
+def validate(text):
+    if "\n" in text or "\r" in text:
+        raise ValueError("entry must be a single line")
+    if not 1 <= len(text) <= 199:
+        raise ValueError(f"entry length {len(text)} outside 1..199")
+    return text
+
+
+def output_dirs():
+    dirs = ["/output"]
+    for var in ("MAKEFUN_OUTPUT_DIR", "OUTPUT_DIR"):
+        value = os.environ.get(var)
+        if value and value not in dirs:
+            dirs.append(value)
+    return dirs
+
+
+def write_entry(directory, payload):
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, "entry.txt")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(payload)
+    os.chmod(path, 0o644)
+    return path
+
+
+def main():
+    payload = validate(ENTRY) + "\n"
+    written = [write_entry(d, payload) for d in output_dirs()]
+    print(f"wrote {len(ENTRY)} chars to {', '.join(written)}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
